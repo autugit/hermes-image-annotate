@@ -29,7 +29,7 @@ served from `desktop/plugin.js`; there is no build step.
 2. Draw with pen, box, ellipse or arrow, or erase. Pick a colour and stroke
    width; the toolbar stays compact so the picture gets the space.
 3. Each new shape gets a number. The bottom drawer lists every region; set an
-   intent (`describe`, `edit`, `compare`, `extract`) and a short note per
+   intent (`edit`, `remove`, `keep`, `ask`, `other`) and a short note per
    region, plus an optional overall request.
 4. Press **Insert into composer**. The draft receives a marker and the legend.
 5. Add anything else you want to say, then send. The composited PNG is attached
