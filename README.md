@@ -36,7 +36,18 @@ served from `desktop/plugin.js`; there is no build step.
    to that turn and the legend travels with it.
 
 The editor is also reachable from the status-bar **Annotate** chip and the ⌘K
-command palette.
+command palette. Opened that way it starts empty and accepts a **drop**, a
+**paste** (⌘V) or **Choose image…** — the same editor, no chat image needed.
+
+### Zoom and pan
+
+- **Trackpad pinch** zooms the canvas about the pointer; a plain two-finger
+  swipe pans it. The toolbar's − / + buttons, the percentage readout and **1:1**
+  still work, and pinch shares their 25 %–400 % range (relative to the fitted
+  size).
+- The picture is painted into one `<canvas>` at the image's own resolution
+  (longest edge capped at 4096 px), so zooming in shows real pixels rather than
+  a re-scaled thumbnail.
 
 ## What the model receives
 

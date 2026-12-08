@@ -1,6 +1,6 @@
 name: image-annotate
-version: 0.1.0
-description: "Click any image in a Hermes Desktop chat, draw regions with a mouse, touch or pen, and send the annotated image plus a numbered legend in one turn."
+version: 0.2.0
+description: "Click any image in a Hermes Desktop chat — or open the editor and drop, paste or choose one — draw regions with a mouse, trackpad, touch or pen, pinch to zoom about the pointer, and send the annotated image plus a numbered legend in one turn."
 author: autugit
 license: MIT
 requires_hermes: ">=0.23.0"

@@ -201,6 +201,9 @@ let pending = null
 
 const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value))
 
+// ctrl/meta + wheel = trackpad pinch (zoom); plain wheel = pan (native scroll).
+const wheelIntent = event => (event && (event.ctrlKey || event.metaKey) ? 'zoom' : 'pan')
+
 function pointsBBox(points) {
   let minX = Infinity
   let minY = Infinity
@@ -593,6 +596,7 @@ function Editor({ ctx, initialSource, sessionId, storedId }) {
   const [busy, setBusy] = useState(false)
   const [zoom, setZoom] = useState(1)
   const [fit, setFit] = useState(1)
+  const [pinching, setPinching] = useState(false)
   const [clearArmed, setClearArmed] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [tool, setTool] = useState(() => {
@@ -623,11 +627,18 @@ function Editor({ ctx, initialSource, sessionId, storedId }) {
   const toolRef = useRef(tool)
   const colorRef = useRef(color)
   const widthRef = useRef(lineWidth)
+  const zoomRef = useRef(1)
+  const anchorRef = useRef(null)
+  const phaseRef = useRef(phase)
+  const baseRef = useRef(base)
 
   shapesRef.current = shapes
   toolRef.current = tool
   colorRef.current = color
   widthRef.current = lineWidth
+  zoomRef.current = zoom
+  phaseRef.current = phase
+  baseRef.current = base
 
   useEffect(() => {
     ctx?.storage?.set?.('tool', tool)
@@ -825,6 +836,73 @@ function Editor({ ctx, initialSource, sessionId, storedId }) {
     return () => window.removeEventListener('paste', onPaste, true)
   }, [source])
 
+  // Trackpad pinch zooms the stage about the pointer. macOS synthesises the
+  // gesture as wheel + ctrlKey, and only a native listener can preventDefault
+  // it (the React wheel prop is passive). Mounted once; live values ride refs.
+  useEffect(() => {
+    const stage = stageRef.current
+
+    if (!stage) return undefined
+
+    let pinchTimer = 0
+
+    const handleWheel = event => {
+      if (wheelIntent(event) !== 'zoom') return
+      if (phaseRef.current !== 'ready' || !baseRef.current) return
+
+      event.preventDefault()
+
+      setPinching(true)
+      clearTimeout(pinchTimer)
+      pinchTimer = setTimeout(() => setPinching(false), 200)
+
+      const factor = Math.exp(-event.deltaY * 0.01)
+      const next = clamp(zoomRef.current * factor, 0.25, 4)
+
+      if (next === zoomRef.current) return
+
+      const canvas = canvasRef.current
+
+      if (canvas) {
+        const rect = canvas.getBoundingClientRect()
+        const nx = (event.clientX - rect.left) / rect.width
+        const ny = (event.clientY - rect.top) / rect.height
+
+        anchorRef.current = { nx, ny, clientX: event.clientX, clientY: event.clientY }
+      }
+
+      setZoom(next)
+    }
+
+    stage.addEventListener('wheel', handleWheel, { passive: false })
+
+    return () => {
+      stage.removeEventListener('wheel', handleWheel)
+      clearTimeout(pinchTimer)
+    }
+  }, [])
+
+  // Put the pinched ratio point back under the pointer after the zoom render.
+  // React writes style before layout effects run, so this rect is the
+  // post-zoom one; the browser clamps scrollLeft/scrollTop by itself.
+  useLayoutEffect(() => {
+    const anchor = anchorRef.current
+
+    if (!anchor) return
+
+    anchorRef.current = null
+
+    const canvas = canvasRef.current
+    const stage = stageRef.current
+
+    if (!canvas || !stage) return
+
+    const r = canvas.getBoundingClientRect()
+
+    stage.scrollLeft += r.left + anchor.nx * r.width - anchor.clientX
+    stage.scrollTop += r.top + anchor.ny * r.height - anchor.clientY
+  }, [zoom])
+
   const onFiles = useCallback(files => {
     const list = Array.from(files || [])
 
@@ -835,6 +913,11 @@ function Editor({ ctx, initialSource, sessionId, storedId }) {
 
       return
     }
+  }, [])
+
+  // Open the file dialog from the empty-state Choose button.
+  const choose = useCallback(() => {
+    inputRef.current?.click()
   }, [])
 
   const toCanvasPoint = event => {
@@ -1251,13 +1334,15 @@ function Editor({ ctx, initialSource, sessionId, storedId }) {
                 })
               ]
             }),
+          phase === 'empty' &&
+            jsx(EmptyPicker, { t, onFiles, inputRef, choose }),
           phase !== 'error' &&
             jsx('div', {
               className: 'mx-auto my-3',
               style: base
                 ? {
                     height: Math.max(1, base.h * fit * zoom),
-                    transition: 'width 140ms ease, height 140ms ease',
+                    transition: pinching ? 'none' : 'width 140ms ease, height 140ms ease',
                     width: Math.max(1, base.w * fit * zoom)
                   }
                 : { display: 'none' },
